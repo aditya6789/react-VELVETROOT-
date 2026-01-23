@@ -129,7 +129,7 @@ export const AuthProvider = ({ children }) => {
   // Login function
   const login = async (credentials) => {
     try {
-      const { email, password, rememberMe } = credentials;
+      const { email, password, rememberMe: _rememberMe } = credentials; // rememberMe not used - Supabase handles session persistence automatically
 
       // Validation
       if (!email || !password) {
