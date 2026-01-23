@@ -1,7 +1,7 @@
 # Authentication System Documentation
 
 ## Overview
-This React E-Commerce application includes a complete authentication system using localStorage for data persistence (no backend required).
+This React E-Commerce application includes a complete authentication system using **Supabase** for secure user authentication and data persistence.
 
 ## Features
 
@@ -24,17 +24,28 @@ This React E-Commerce application includes a complete authentication system usin
 - Email validation
 - Password length requirements
 - Duplicate email prevention
-- Session management (Remember Me functionality)
+- Secure password hashing (handled by Supabase)
+- JWT-based session management
 - Protected route redirects
+
+## Setup
+
+Before using the authentication system, you need to set up Supabase:
+
+1. **Create a Supabase project** at [https://supabase.com](https://supabase.com)
+2. **Get your API keys** from Project Settings → API
+3. **Create a `.env` file** in the root directory:
+   ```env
+   REACT_APP_SUPABASE_URL=your_supabase_project_url
+   REACT_APP_SUPABASE_ANON_KEY=your_supabase_anon_key
+   ```
+4. **Restart your development server**
+
+For detailed setup instructions, see [SUPABASE_SETUP.md](../SUPABASE_SETUP.md)
 
 ## How to Use
 
-### 1. **Demo Account**
-A demo account is automatically created:
-- **Email**: `velvetrootpvtltd@gmail.com`
-- **Password**: `demo123`
-
-### 2. **Registration**
+### 1. **Registration**
 - Navigate to `/register`
 - Fill out the form with:
   - Full Name (required)
@@ -43,20 +54,20 @@ A demo account is automatically created:
   - Confirm Password (must match)
 - Agree to terms and conditions
 - Click "Create Account"
+- You'll be automatically logged in after successful registration
 
-### 3. **Login**
+### 2. **Login**
 - Navigate to `/login`
 - Enter email and password
 - Optionally check "Remember Me" for persistent session
 - Click "Sign In"
-- Or use "Try Demo Account" button
 
-### 4. **User Profile**
+### 3. **User Profile**
 - Click on user avatar/name in navbar when logged in
 - Select "My Profile" from dropdown
 - View and edit profile information
 
-### 5. **Logout**
+### 4. **Logout**
 - Click on user avatar/name in navbar
 - Select "Logout" from dropdown
 
@@ -65,15 +76,17 @@ A demo account is automatically created:
 ### 📁 **File Structure**
 ```
 src/
+├── config/
+│   └── supabase.js          # Supabase client configuration
 ├── context/
-│   └── AuthContext.js          # Authentication context and logic
+│   └── AuthContext.js       # Authentication context and logic
 ├── components/
-│   ├── Navbar.jsx             # Updated with auth integration
-│   └── ProtectedRoute.jsx     # Route protection component
+│   ├── Navbar.jsx          # Updated with auth integration
+│   └── ProtectedRoute.jsx  # Route protection component
 └── pages/
-    ├── Login.jsx              # Login page
-    ├── Register.jsx           # Registration page
-    └── Profile.jsx            # User profile page
+    ├── Login.jsx            # Login page
+    ├── Register.jsx         # Registration page
+    └── Profile.jsx          # User profile page
 ```
 
 ### 🔧 **Authentication Context**
@@ -92,41 +105,42 @@ Located in `src/context/AuthContext.js`, provides:
 - Redirects to login with return URL on access attempt
 
 ### 💾 **Data Storage**
-- User data stored in `localStorage.users` array
-- Current session in `localStorage.currentUser` (Remember Me) or `sessionStorage.currentUser`
-- Demo account automatically created on first visit
+- User authentication handled by Supabase
+- User metadata stored in Supabase Auth
+- Session managed automatically by Supabase
+- Secure JWT tokens for authentication
 
 ### 🔄 **Session Management**
-- **Remember Me**: Session persists in localStorage
-- **Regular Login**: Session only in sessionStorage (cleared on browser close)
+- Sessions are automatically managed by Supabase
+- "Remember Me" functionality handled by Supabase session persistence
 - Automatic session restoration on page reload
+- Secure token-based authentication
 
 ## User Data Structure
 
 ```javascript
 {
-  id: "unique-id",
-  name: "User Name",
+  id: "uuid-from-supabase",
   email: "user@example.com",
-  password: "hashed-in-real-app",
-  createdAt: "2024-01-01T00:00:00.000Z",
+  name: "User Name",
   avatar: "https://ui-avatars.com/api/..."
 }
 ```
 
 ## Development Notes
 
-### 🔒 **Security Considerations**
-- In production, passwords should be hashed
-- Consider implementing JWT tokens
-- Add rate limiting for login attempts
-- Implement proper password reset functionality
+### 🔒 **Security Features**
+- ✅ Passwords are automatically hashed by Supabase
+- ✅ JWT tokens for secure authentication
+- ✅ Email validation and verification
+- ✅ Secure API communication
 
 ### 🚀 **Future Enhancements**
-- Social login integration (Google, Facebook)
+- Social login integration (Google, Facebook) via Supabase
 - Two-factor authentication
 - Password strength indicator
-- Account verification via email
+- Email verification (can be enabled in Supabase dashboard)
+- Password reset functionality
 - User roles and permissions
 
 ## Usage Examples
@@ -171,11 +185,13 @@ import ProtectedRoute from '../components/ProtectedRoute';
    - Try registering with invalid emails
    - Test password mismatch
    - Verify duplicate email prevention
+   - Check that user is automatically logged in after registration
 
 2. **Login Flow**:
-   - Test with demo account
+   - Test with valid credentials
    - Test "Remember Me" functionality
    - Test invalid credentials
+   - Verify error messages
 
 3. **Protected Routes**:
    - Access `/checkout` without login
@@ -185,4 +201,23 @@ import ProtectedRoute from '../components/ProtectedRoute';
 4. **User Management**:
    - Update profile information
    - Test logout functionality
-   - Check session persistence
+   - Check session persistence across page reloads
+
+## Troubleshooting
+
+### "Missing Supabase environment variables"
+- Ensure `.env` file exists in root directory
+- Check that variables start with `REACT_APP_`
+- Restart development server after creating/updating `.env`
+
+### Authentication not working
+- Verify Supabase project is active
+- Check API keys are correct
+- Review Supabase dashboard logs for errors
+- Ensure Supabase Auth is enabled in project settings
+
+## Additional Resources
+
+- [Supabase Documentation](https://supabase.com/docs)
+- [Supabase Auth Guide](https://supabase.com/docs/guides/auth)
+- [Supabase JavaScript Client](https://supabase.com/docs/reference/javascript/introduction)

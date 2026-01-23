@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
+import { supabase } from '../config/supabase';
 
 const AuthContext = createContext();
 
@@ -17,32 +18,37 @@ export const AuthProvider = ({ children }) => {
 
   // Check if user is logged in on app start
   useEffect(() => {
-    // Initialize demo account if no users exist
-    const existingUsers = JSON.parse(localStorage.getItem('users') || '[]');
-    if (existingUsers.length === 0) {
-      const demoUser = {
-        id: 'demo-user-001',
-        name: 'Demo User',
-        email: 'velvetrootpvtltd@gmail.com',
-        password: 'demo123',
-        createdAt: new Date().toISOString(),
-        avatar: 'https://ui-avatars.com/api/?name=Demo+User&background=6366f1&color=fff'
-      };
-      localStorage.setItem('users', JSON.stringify([demoUser]));
-    }
-
-    // Check if user is logged in
-    const storedUser = localStorage.getItem('currentUser') || sessionStorage.getItem('currentUser');
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch (error) {
-        console.error('Error parsing stored user:', error);
-        localStorage.removeItem('currentUser');
-        sessionStorage.removeItem('currentUser');
+    // Get initial session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        setUser({
+          id: session.user.id,
+          email: session.user.email,
+          name: session.user.user_metadata?.name || session.user.email?.split('@')[0],
+          avatar: session.user.user_metadata?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(session.user.user_metadata?.name || session.user.email?.split('@')[0])}&background=6366f1&color=fff`
+        });
       }
-    }
-    setLoading(false);
+      setLoading(false);
+    });
+
+    // Listen for auth changes
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        setUser({
+          id: session.user.id,
+          email: session.user.email,
+          name: session.user.user_metadata?.name || session.user.email?.split('@')[0],
+          avatar: session.user.user_metadata?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(session.user.user_metadata?.name || session.user.email?.split('@')[0])}&background=6366f1&color=fff`
+        });
+      } else {
+        setUser(null);
+      }
+      setLoading(false);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
   // Register function
@@ -72,38 +78,47 @@ export const AuthProvider = ({ children }) => {
         return false;
       }
 
-      // Check if user already exists
-      const existingUsers = JSON.parse(localStorage.getItem('users') || '[]');
-      const userExists = existingUsers.find(u => u.email.toLowerCase() === email.toLowerCase());
-      
-      if (userExists) {
-        toast.error('User with this email already exists');
+      // Sign up with Supabase
+      const { data, error } = await supabase.auth.signUp({
+        email: email.toLowerCase().trim(),
+        password: password,
+        options: {
+          data: {
+            name: name.trim(),
+            avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name.trim())}&background=6366f1&color=fff`
+          }
+        }
+      });
+
+      if (error) {
+        if (error.message.includes('already registered')) {
+          toast.error('User with this email already exists');
+        } else {
+          toast.error(error.message || 'An error occurred during registration');
+        }
         return false;
       }
 
-      // Create new user
-      const newUser = {
-        id: Date.now().toString(),
-        name: name.trim(),
-        email: email.toLowerCase().trim(),
-        password, // In a real app, this would be hashed
-        createdAt: new Date().toISOString(),
-        avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=6366f1&color=fff`
-      };
+      if (data.user) {
+        // Check if email confirmation is required
+        if (data.user.email_confirmed_at || data.session) {
+          // User is confirmed and logged in
+          setUser({
+            id: data.user.id,
+            email: data.user.email,
+            name: name.trim(),
+            avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name.trim())}&background=6366f1&color=fff`
+          });
+          toast.success('Account created successfully! Welcome to VELVETROOT!');
+          return true;
+        } else {
+          // Email confirmation required
+          toast.success('Account created! Please check your email to confirm your account before logging in.');
+          return false; // Don't auto-login if email confirmation is required
+        }
+      }
 
-      // Save to users list
-      existingUsers.push(newUser);
-      localStorage.setItem('users', JSON.stringify(existingUsers));
-
-      // Set current user (auto-login after registration)
-      const userToStore = { ...newUser };
-      delete userToStore.password; // Don't store password in current user
-      
-      setUser(userToStore);
-      localStorage.setItem('currentUser', JSON.stringify(userToStore));
-
-      toast.success('Account created successfully! Welcome to VELVETROOT!');
-      return true;
+      return false;
     } catch (error) {
       console.error('Registration error:', error);
       toast.error('An error occurred during registration');
@@ -122,33 +137,41 @@ export const AuthProvider = ({ children }) => {
         return false;
       }
 
-      // Get users from localStorage
-      const existingUsers = JSON.parse(localStorage.getItem('users') || '[]');
-      const user = existingUsers.find(u => 
-        u.email.toLowerCase() === email.toLowerCase().trim() && u.password === password
-      );
+      // Sign in with Supabase
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.toLowerCase().trim(),
+        password: password,
+      });
 
-      if (!user) {
-        toast.error('Invalid email or password');
+      if (error) {
+        // Handle specific error cases
+        if (error.message.includes('Email not confirmed') || error.message.includes('email_not_confirmed')) {
+          toast.error('Please check your email and confirm your account before logging in. Or create a new account.');
+        } else if (error.message.includes('Invalid login credentials') || error.message.includes('invalid_credentials')) {
+          toast.error('Invalid email or password. Please check your credentials.');
+        } else if (error.message.includes('User not found')) {
+          toast.error('No account found with this email address.');
+        } else {
+          // Show the actual error message for debugging
+          toast.error(error.message || 'Invalid email or password');
+        }
+        console.error('Login error details:', error);
+        console.error('Error code:', error.status);
         return false;
       }
 
-      // Create user session
-      const userToStore = { ...user };
-      delete userToStore.password; // Don't store password in session
-
-      setUser(userToStore);
-      
-      // Store in localStorage or sessionStorage based on "Remember Me"
-      if (rememberMe) {
-        localStorage.setItem('currentUser', JSON.stringify(userToStore));
-      } else {
-        sessionStorage.setItem('currentUser', JSON.stringify(userToStore));
-        localStorage.removeItem('currentUser'); // Clear any existing persistent session
+      if (data.user) {
+        setUser({
+          id: data.user.id,
+          email: data.user.email,
+          name: data.user.user_metadata?.name || data.user.email?.split('@')[0],
+          avatar: data.user.user_metadata?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(data.user.user_metadata?.name || data.user.email?.split('@')[0])}&background=6366f1&color=fff`
+        });
+        toast.success(`Welcome back, ${data.user.user_metadata?.name || data.user.email?.split('@')[0]}!`);
+        return true;
       }
 
-      toast.success(`Welcome back, ${user.name}!`);
-      return true;
+      return false;
     } catch (error) {
       console.error('Login error:', error);
       toast.error('An error occurred during login');
@@ -157,30 +180,56 @@ export const AuthProvider = ({ children }) => {
   };
 
   // Logout function
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('currentUser');
-    sessionStorage.removeItem('currentUser');
-    toast.success('Logged out successfully');
+  const logout = async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        toast.error('Error logging out');
+        return;
+      }
+      setUser(null);
+      toast.success('Logged out successfully');
+    } catch (error) {
+      console.error('Logout error:', error);
+      toast.error('An error occurred during logout');
+    }
   };
 
   // Update user profile
-  const updateUser = (updatedData) => {
+  const updateUser = async (updatedData) => {
     try {
-      const updatedUser = { ...user, ...updatedData };
-      setUser(updatedUser);
-      localStorage.setItem('currentUser', JSON.stringify(updatedUser));
+      const { data: { user: currentUser }, error: fetchError } = await supabase.auth.getUser();
       
-      // Also update in users list
-      const existingUsers = JSON.parse(localStorage.getItem('users') || '[]');
-      const userIndex = existingUsers.findIndex(u => u.id === user.id);
-      if (userIndex !== -1) {
-        existingUsers[userIndex] = { ...existingUsers[userIndex], ...updatedData };
-        localStorage.setItem('users', JSON.stringify(existingUsers));
+      if (fetchError || !currentUser) {
+        toast.error('Failed to fetch user data');
+        return false;
       }
-      
-      toast.success('Profile updated successfully');
-      return true;
+
+      // Update user metadata
+      const { data, error } = await supabase.auth.updateUser({
+        data: {
+          ...currentUser.user_metadata,
+          ...updatedData
+        }
+      });
+
+      if (error) {
+        toast.error(error.message || 'Failed to update profile');
+        return false;
+      }
+
+      if (data.user) {
+        setUser({
+          id: data.user.id,
+          email: data.user.email,
+          name: data.user.user_metadata?.name || data.user.email?.split('@')[0],
+          avatar: data.user.user_metadata?.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(data.user.user_metadata?.name || data.user.email?.split('@')[0])}&background=6366f1&color=fff`
+        });
+        toast.success('Profile updated successfully');
+        return true;
+      }
+
+      return false;
     } catch (error) {
       console.error('Update user error:', error);
       toast.error('Failed to update profile');

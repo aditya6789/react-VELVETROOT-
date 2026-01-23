@@ -46,14 +46,6 @@ const Login = () => {
     setLoading(false);
   };
 
-  // Demo account helper
-  const fillDemoAccount = () => {
-    setFormData({
-      email: 'velvetrootpvtltd@gmail.com',
-      password: 'demo123'
-    });
-  };
-
   return (
     <>
       <Navbar />
@@ -160,35 +152,6 @@ const Login = () => {
                     </p>
                   </div>
                 </form>
-                
-                <hr className="my-4" />
-                
-                <div className="text-center">
-                  <div className="mb-3">
-                    <button 
-                      type="button" 
-                      className="modern-btn modern-btn-outline w-100"
-                      onClick={fillDemoAccount}
-                    >
-                      <i className="fas fa-play me-2"></i>
-                      Try Demo Account
-                    </button>
-                    <small className="text-muted d-block mt-1">Email: velvetrootpvtltd@gmail.com | Password: demo123</small>
-                  </div>
-                  
-                  <p className="text-muted mb-3">Or continue with</p>
-                  <div className="d-flex gap-3 justify-content-center">
-                    <button type="button" className="modern-btn modern-btn-outline" disabled>
-                      <i className="fab fa-google me-2"></i>
-                      Google
-                    </button>
-                    <button type="button" className="modern-btn modern-btn-outline" disabled>
-                      <i className="fab fa-facebook-f me-2"></i>
-                      Facebook
-                    </button>
-                  </div>
-                  <small className="text-muted d-block mt-2">Social login coming soon!</small>
-                </div>
               </div>
             </div>
           </div>
