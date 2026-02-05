@@ -15,7 +15,7 @@ const AboutPage = () => {
                 Welcome to <strong>VELVETROOT E-COM PRIVATE LIMITED</strong>, your trusted partner in delivering quality products with a customer-first approach.
               </p>
               <p>
-                We are a registered company based in Thane, Maharashtra, committed to making online shopping simple, secure, and accessible for everyone.
+                We are a registered company based in Vadodara, Gujarat, committed to making online shopping simple, secure, and accessible for everyone.
               </p>
             </div>
 
